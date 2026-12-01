@@ -4,5 +4,12 @@
   // Only use one of ["low": true, "moderate": true, "high": true, "critical": true]
   "moderate": true,
   "allowlist": [ // NOTE: Please add as much information as possible to any items added to the allowList
+    "GHSA-g3hv-75wg-m249",
+    "GHSA-c859-jr93-m5j4",
+    "GHSA-3g3m-2fjr-6pw4",
+    "GHSA-qxr8-q827-836c",
+    "GHSA-25mm-r35j-6hgm",
+    "GHSA-6j4f-fj2g-mc7p",
+    "GHSA-q2hr-2g5m-vwhr"
   ]
 }

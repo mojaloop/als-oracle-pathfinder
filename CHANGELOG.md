@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [12.4.2](https://github.com/mojaloop/als-oracle-pathfinder/compare/v12.4.1...v12.4.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** hold mysql2 at 3.24.4 and drop overrides that match nothing ([2097eb0](https://github.com/mojaloop/als-oracle-pathfinder/commit/2097eb032fe72454c65e99cab5bc6eb33a77c31d)), closes [mojaloop/database-lib#205](https://github.com/mojaloop/database-lib/issues/205)
+
+
+### Chore
+
+* point the startingProcess hold at mojaloop/project[#4604](https://github.com/mojaloop/als-oracle-pathfinder/issues/4604) step 4 ([14f069c](https://github.com/mojaloop/als-oracle-pathfinder/commit/14f069c6fdf370c54f836d5590c30b03584fcff0)), closes [mojaloop/project#4605](https://github.com/mojaloop/project/issues/4605) [#4605](https://github.com/mojaloop/als-oracle-pathfinder/issues/4605)
+* **security:** drop exceptions that no longer match and spell out npm-check-updates ([267641b](https://github.com/mojaloop/als-oracle-pathfinder/commit/267641b225c4cafcb42817494c0a7250b9dfeed4))
+* update dependencies and apply security patches ([7c6f1d5](https://github.com/mojaloop/als-oracle-pathfinder/commit/7c6f1d57309d6f440a321ee55c87bed6a63c7b93))
+* update dependencies, apply security patches and move to Node 26 ([4dced3a](https://github.com/mojaloop/als-oracle-pathfinder/commit/4dced3a71fe25477e0cc7f90ef1654214501ff32)), closes [mojaloop/project#4605](https://github.com/mojaloop/project/issues/4605)
+
 ### [12.4.1](https://github.com/mojaloop/als-oracle-pathfinder/compare/v12.4.0...v12.4.1) (2026-09-22)
 
 

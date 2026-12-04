@@ -30,7 +30,7 @@
     "@mojaloop/central-services-shared": "18.39.4",
     "dotenv": "18.0.10",
     "knex": "3.3.0",
-    "mysql2": "3.26.1"
+    "mysql2": "3.24.4"
   },
   "devDependencies": {
     "audit-ci": "^7.1.0",
@@ -48,7 +48,6 @@
   },
   "overrides": {
     "form-data": "4.0.6",
-    "on-headers": "1.1.0",
     "@eslint/plugin-kit": "0.6.1",
     "@mojaloop/central-services-shared": {
       "@mojaloop/central-services-logger": "11.10.7"
@@ -57,30 +56,13 @@
     "standard": {
       "json5": "2.2.2"
     },
-    "shins": {
-      "ejs": "3.1.10",
-      "sanitize-html": "2.12.1",
-      "jsonpointer": "5.0.0",
-      "markdown-it": "12.3.2",
-      "postcss": "8.4.31"
-    },
-    "widdershins": {
-      "markdown-it": "12.3.2",
-      "swagger2openapi": "7.0.8"
-    },
     "yargs-parser": "21.1.1",
-    "tough-cookie": "4.1.3",
-    "got": "11.8.5",
-    "validator": "13.15.26",
     "qs": "6.16.1",
     "axios": "1.20.0",
-    "fast-xml-parser": "5.5.7",
-    "undici": "6.24.1",
     "immutable": "5.1.9",
     "minimatch@10": "10.2.4",
     "@babel/core": "7.29.7",
     "@grpc/grpc-js": "1.14.5",
-    "@protobufjs/utf8": "1.1.2",
     "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.8",
     "brace-expansion@5": "5.1.2",
@@ -93,9 +75,7 @@
     "lodash": "4.18.1",
     "picomatch@2": "2.3.2",
     "protobufjs": "8.7.2",
-    "tar@8": "8.0.2",
     "tar@7": "7.5.24",
-    "tar": "7.5.22",
     "uuid": "11.1.1",
     "@babel/helpers": "7.29.7",
     "flatted": "3.4.4",
@@ -106,8 +86,6 @@
     },
     "picomatch@4": "4.0.5",
     "ajv@6": "6.14.0",
-    "brace-expansion@3": "3.0.10",
-    "brace-expansion@4": "4.0.2",
     "joi": "18.3.1",
     "@hapi/content": "6.0.3",
     "moment": "2.31.0"

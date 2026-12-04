@@ -6,5 +6,12 @@ reject: [
   # crash shutdown would change. Move all four together when the service adopts startingProcess, tracked as
   # step 4 of mojaloop/project#4604 (this service is not on that list yet).
   "@mojaloop/central-services-logger",
-  "@mojaloop/central-services-shared"
+  "@mojaloop/central-services-shared",
+  # TODO: hold mysql2 at 3.24.4. From 3.26.0 RSA public-key retrieval is opt-in, so with caching_sha2_password
+  # (the MySQL 8.4/9 default) a full authentication over a non-TLS connection fails with
+  # PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED, and after a MySQL restart the knex pool never reconnects
+  # (mojaloop/database-lib#205). src/db.js only passes host/database/user/port/password from the DB_* env vars
+  # in src/config.js, so operators cannot set ssl or allowPublicKeyRetrieval. Lift this hold once the config
+  # exposes TLS / allowPublicKeyRetrieval (e.g. DB_SSL / DB_ALLOW_PUBLIC_KEY_RETRIEVAL).
+  "mysql2"
 ]

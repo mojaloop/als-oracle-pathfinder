@@ -300,25 +300,14 @@ module.exports = class TlsResolver {
 
     if (this.data.response.byteLength >= this.data.expectedLength) {
       const resp = dnsPacket.streamDecode(this.data.response)
+      this.data.response = null
       this.logger.info('Complete message received')
       this.logger.debug('Decoded dns response message: %s', pp(resp))
-
-      if (resp.answers.length > 1) {
-        // TODO: We don't know what to do with multiple answers. We really shouldn't
-        // receive more than one. Perhaps the best thing to do is just call back with the
-        // first one? Or call resolve multiple times? (Is that allowed?). Read the
-        // pathfinder docmentation to ascertain whether we will ever receive more than a
-        // single answer.
-        const request = pp(this.messagesInFlight[resp.id].request)
-        delete this.messagesInFlight[resp.id]
-        throw new Error(`Multiple answers received from pathfinder for query ${request}`)
-      }
 
       if (this.messagesInFlight[resp.id]) {
         // Remove the message from our in-flight message pool
         const message = this.messagesInFlight[resp.id]
         delete this.messagesInFlight[resp.id]
-        this.data.response = null
 
         // store the successful message send time
         this.latestSuccessfulSendTime = Math.max(this.latestSuccessfulSendTime, message.sentAt)
@@ -327,6 +316,16 @@ module.exports = class TlsResolver {
         clearTimeout(message.queryTimer)
         clearTimeout(message.pathfinderTimer)
 
+        if (resp.answers.length > 1) {
+          // TODO: We don't know what to do with multiple answers. We really shouldn't
+          // receive more than one. Perhaps the best thing to do is just call back with the
+          // first one? Or call resolve multiple times? (Is that allowed?). Read the
+          // pathfinder docmentation to ascertain whether we will ever receive more than a
+          // single answer.
+          // This runs in the socket's data handler, so fail the query rather than throw.
+          return message.reject(new Error(`Multiple answers received from pathfinder for query ${pp(message.request)}`))
+        }
+
         // parse the response
         const parseResp = s => {
           // turns e.g. mnc=02 into { mnc: 02 }
@@ -334,13 +333,15 @@ module.exports = class TlsResolver {
           return { [kv[0]]: kv[1] }
         }
 
-        const result = resp.answers.length === 0 ? {} : resp.answers[0].data
-        result
-          .toString('ascii') // TODO: works, but is ascii specified in the docs? or DNS standard (surely not)?
+        // dns-packet decodes a NAPTR answer into an object whose regexp carries the k=v pairs, e.g.
+        // !^(.*)$!tel:\1;spn=23580;mcc=612;mnc=03;q_stat=109!. No answer means no mcc/mnc.
+        const data = resp.answers.length === 0 ? '' : resp.answers[0].data
+        const text = Buffer.isBuffer(data) ? data.toString('ascii') : String((data && data.regexp) || '')
+        const result = text
           .split(';')
           .filter(e => /^.+=.+$/.test(e)) // remove anything that doesn't match .+=.+
           .map(parseResp) // split on = and turn into k,v
-          .reduce((pv, cv) => ({ ...pv, ...cv })) // put all the k,v results of the map into one object
+          .reduce((pv, cv) => ({ ...pv, ...cv }), {}) // put all the k,v results of the map into one object
 
         this.logger.info('Got mcc', result.mcc, 'and mnc', result.mnc)
 

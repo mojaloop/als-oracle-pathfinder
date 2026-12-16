@@ -191,6 +191,27 @@ module.exports = class TlsResolver {
     this.logger.debug('Destroyed TLS resolver')
   }
 
+  /**
+   * Shuts the resolver down for good: stops the keepalive and queue timers, rejects queued and
+   * in-flight queries, closes the socket and stops any later reconnect. Safe to call more than once.
+   */
+  close () {
+    this.closed = true
+    clearTimeout(this.keepAliveTimer)
+    this.keepAliveTimer = null
+    clearTimeout(this.pendingCb)
+    this.pendingCb = null
+    const pending = [...this.waitQueue, ...Object.values(this.messagesInFlight)]
+    this.waitQueue = []
+    this.messagesInFlight = {}
+    pending.forEach(message => {
+      clearTimeout(message.queryTimer)
+      clearTimeout(message.pathfinderTimer)
+      message.reject(new Error('Pathfinder resolver closed'))
+    })
+    this.destroy()
+  }
+
   _queueMessage (message) {
     // Here we calculate whether a message is doomed to time out. If it is, we'll just reject it
     // immediately. Note, this is quite silly behaviour if we're receiving replies with a
@@ -236,6 +257,11 @@ module.exports = class TlsResolver {
   }
 
   _attemptReconnect () {
+    // Once closed, the resolver stays down
+    if (this.closed) {
+      return
+    }
+
     // Kill our socket, stop handling queries
     this.destroy()
 
@@ -251,13 +277,12 @@ module.exports = class TlsResolver {
     messagesInFlightArr.forEach(m => delete m.request)
     this.waitQueue.push(...messagesInFlightArr)
 
-    // Attempt reconnect- fatal on failure
-    try {
-      this.connect()
-    } catch (err) {
+    // Attempt reconnect- fatal on failure. The failure is rethrown, so it reaches the process as an
+    // unhandled rejection and the service's Util.startingProcess stops the service and exits.
+    return this.connect().catch(err => {
       this.logger.error('FATAL. Pathfinder connect failed.', err)
-      process.exit(1)
-    }
+      throw err
+    })
   }
 
   _handlePathfinderTimeout (message) {

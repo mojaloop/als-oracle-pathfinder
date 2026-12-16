@@ -48,17 +48,60 @@ test('query resolves with the mcc and mnc of a NAPTR answer', async t => {
   const result = await resolver.query('22507008181')
   t.is(result.mcc, '612')
   t.is(result.mnc, '03')
-  resolver.destroy()
+  resolver.close()
 })
 
 test('query resolves with no mcc and mnc when there is no answer', async t => {
   const resolver = await answeringResolver([])
   t.deepEqual(await resolver.query(''), {})
-  resolver.destroy()
+  resolver.close()
 })
 
 test('query rejects when there are several answers', async t => {
   const resolver = await answeringResolver([naptrAnswer, naptrAnswer])
   await t.throwsAsync(resolver.query('22507008181'), { message: /^Multiple answers received from pathfinder/ })
-  resolver.destroy()
+  resolver.close()
+})
+
+test('close rejects pending queries, stops timers and closes the socket', async t => {
+  const socket = createSocket()
+  const resolver = new TlsResolver(conf)
+  await resolver.connect(connectWith(socket))
+  resolver.keepAlive()
+  // the first query is sent, the second waits in the queue
+  const sent = resolver.query('22507008181')
+  const queued = resolver.query('22504004762')
+  await new Promise(resolve => setImmediate(resolve))
+
+  resolver.close()
+
+  await t.throwsAsync(sent, { message: 'Pathfinder resolver closed' })
+  await t.throwsAsync(queued, { message: 'Pathfinder resolver closed' })
+  t.assert(socket.destroy.calledOnce)
+  t.is(resolver.socket, null)
+  t.is(resolver.keepAliveTimer, null)
+  t.is(resolver.pendingCb, null)
+
+  t.notThrows(() => resolver.close())
+  t.assert(socket.destroy.calledOnce)
+})
+
+test('a closed resolver does not reconnect', async t => {
+  const socket = createSocket()
+  const connect = connectWith(socket)
+  const resolver = new TlsResolver(conf)
+  await resolver.connect(connect)
+  resolver.close()
+
+  resolver._attemptReconnect()
+  t.assert(connect.calledOnce)
+})
+
+test('a failed reconnect is rethrown', async t => {
+  const resolver = new TlsResolver(conf)
+  const err = new Error('ECONNREFUSED')
+  const failedConnect = sinon.stub(resolver, 'connect').rejects(err)
+
+  t.is(await t.throwsAsync(resolver._attemptReconnect()), err)
+  t.assert(failedConnect.calledOnce)
 })

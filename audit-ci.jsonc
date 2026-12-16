@@ -26,6 +26,16 @@
     "GHSA-qv2w-fc3h-pm27",
     "GHSA-rgjp-p5j7-w36x",
     "GHSA-wpwg-r92p-fjjh",
-    "GHSA-xm6h-2993-3ch9"
+    "GHSA-xm6h-2993-3ch9",
+    // tar 7.5.24 (@vercel/nft > @mapbox/node-pre-gyp > tar ^7.4.0, from ava and from ava in the bundled
+    // src/lib/pathfinder package): test tooling, not loaded by the service. Fixed only in tar 8.x, which
+    // @mapbox/node-pre-gyp 2.x does not accept.
+    "GHSA-9239-v992-p74f",
+    "GHSA-5qxq-cgm8-6j7r",
+    "GHSA-343g-5v7x-x325",
+    // glob 7.2.3 / 10.5.0 / 13.0.6 (rimraf, nyc, test-exclude, @vercel/nft in eslint, standard, nyc and ava):
+    // test and lint tooling, not loaded by the service. Fixed only in glob 14.0.6; no patched 7.x, 10.x or
+    // 13.x release exists.
+    "GHSA-c6wh-w8c3-cv3g"
   ]
 }

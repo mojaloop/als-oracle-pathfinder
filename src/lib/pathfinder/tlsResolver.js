@@ -277,12 +277,15 @@ module.exports = class TlsResolver {
     messagesInFlightArr.forEach(m => delete m.request)
     this.waitQueue.push(...messagesInFlightArr)
 
-    // Attempt reconnect- fatal on failure. The failure is rethrown, so it reaches the process as an
-    // unhandled rejection and the service's Util.startingProcess stops the service and exits.
-    return this.connect().catch(err => {
-      this.logger.error('FATAL. Pathfinder connect failed.', err)
-      throw err
-    })
+    // Attempt reconnect- fatal on failure
+    this.connect().catch(err => this._failReconnect(err))
+  }
+
+  // Rethrows a failed reconnect. It reaches the process as an unhandled rejection, so the service's
+  // Util.startingProcess stops the service and exits.
+  _failReconnect (err) {
+    this.logger.error('FATAL. Pathfinder connect failed.', err)
+    throw err
   }
 
   _handlePathfinderTimeout (message) {
@@ -361,7 +364,7 @@ module.exports = class TlsResolver {
         // dns-packet decodes a NAPTR answer into an object whose regexp carries the k=v pairs, e.g.
         // !^(.*)$!tel:\1;spn=23580;mcc=612;mnc=03;q_stat=109!. No answer means no mcc/mnc.
         const data = resp.answers.length === 0 ? '' : resp.answers[0].data
-        const text = Buffer.isBuffer(data) ? data.toString('ascii') : String((data && data.regexp) || '')
+        const text = Buffer.isBuffer(data) ? data.toString('ascii') : String(data?.regexp || '')
         const result = text
           .split(';')
           .filter(e => /^.+=.+$/.test(e)) // remove anything that doesn't match .+=.+

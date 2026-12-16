@@ -96,11 +96,20 @@ test('a closed resolver does not reconnect', async t => {
   t.assert(connect.calledOnce)
 })
 
-test('a failed reconnect is rethrown', async t => {
+test('a failed reconnect is treated as fatal', async t => {
   const resolver = new TlsResolver(conf)
   const err = new Error('ECONNREFUSED')
   const failedConnect = sinon.stub(resolver, 'connect').rejects(err)
+  const fail = sinon.stub(resolver, '_failReconnect')
 
-  t.is(await t.throwsAsync(resolver._attemptReconnect()), err)
+  resolver._attemptReconnect()
+  await new Promise(resolve => setImmediate(resolve))
+
   t.assert(failedConnect.calledOnce)
+  t.assert(fail.calledOnceWithExactly(err))
+})
+
+test('a fatal reconnect failure is rethrown', t => {
+  const err = new Error('ECONNREFUSED')
+  t.is(t.throws(() => new TlsResolver(conf)._failReconnect(err)), err)
 })

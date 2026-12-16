@@ -28,6 +28,7 @@
     "@mojaloop/central-services-error-handling": "13.2.2",
     "@mojaloop/central-services-logger": "12.0.1",
     "@mojaloop/central-services-shared": "21.0.0",
+    "dns-packet": "5.6.1",
     "dotenv": "18.0.10",
     "knex": "3.3.0",
     "mysql2": "3.24.4"

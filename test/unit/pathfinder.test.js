@@ -2,10 +2,9 @@
 
 const test = require('ava').default
 const sinon = require('sinon')
-const path = require('path')
 const { EventEmitter } = require('events')
 const TlsResolver = require('@lib/pathfinder')
-const dnsPacket = require(path.resolve(__dirname, '../../src/lib/pathfinder/node_modules/dns-packet'))
+const dnsPacket = require('dns-packet')
 
 const conf = {
   tls: {},

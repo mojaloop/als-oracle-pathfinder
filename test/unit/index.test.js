@@ -82,6 +82,27 @@ test.serial('start throws when the server cannot be created, stop closes what wa
   t.assert(t.context.db.disconnect.calledOnce)
 })
 
+test.serial('stop runs every step when some fail and throws the failures together', async t => {
+  const server = fakeServer()
+  sinon.stub(Server, 'createServer').resolves(server)
+  await start()
+  const { pathfinder } = Server.createServer.firstCall.args[0]
+  const serverError = new Error('server stop failed')
+  const pathfinderError = new Error('pathfinder close failed')
+  server.stop = sinon.fake.rejects(serverError)
+  pathfinder.close = sinon.fake.throws(pathfinderError)
+
+  const err = await t.throwsAsync(stop(), { instanceOf: AggregateError, message: 'stop failed' })
+  t.deepEqual(err.errors, [serverError, pathfinderError])
+  t.assert(server.stop.calledOnce)
+  t.assert(pathfinder.close.calledOnce)
+  t.assert(t.context.db.disconnect.calledOnce)
+
+  await t.notThrowsAsync(stop())
+  t.assert(server.stop.calledOnce)
+  t.assert(t.context.db.disconnect.calledOnce)
+})
+
 test.serial('stop does nothing before start', async t => {
   await t.notThrowsAsync(stop())
   t.assert(t.context.db.disconnect.notCalled)

@@ -55,23 +55,31 @@ const start = async () => {
 }
 
 /**
- * Stops what start() opened, in reverse order: the API server (letting in-flight requests finish),
- * the Pathfinder connection, then the database pool. Safe to call more than once and after a
- * partial start.
+ * Stops what start() opened: the API server (letting in-flight requests finish), then the
+ * Pathfinder connection, then the database pool. Every step runs even if an earlier one fails;
+ * the failures are thrown together at the end. Safe to call more than once and after a partial
+ * start.
  */
 const stop = async () => {
   const { server, pathfinder, centralLedgerDb } = resources
   resources = {}
-  if (server) {
-    await server.stop({ timeout: SERVER_STOP_TIMEOUT_MS })
-    Logger.info('Server stopped')
+  const steps = [
+    server && (async () => {
+      await server.stop({ timeout: SERVER_STOP_TIMEOUT_MS })
+      Logger.info('Server stopped')
+    }),
+    pathfinder && (() => pathfinder.close()),
+    centralLedgerDb && (() => centralLedgerDb.disconnect())
+  ]
+  const failures = []
+  for (const step of steps.filter(Boolean)) {
+    try {
+      await step()
+    } catch (err) {
+      failures.push(err)
+    }
   }
-  if (pathfinder) {
-    pathfinder.close()
-  }
-  if (centralLedgerDb) {
-    await centralLedgerDb.disconnect()
-  }
+  if (failures.length) throw new AggregateError(failures, 'stop failed')
 }
 
 module.exports = {

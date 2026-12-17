@@ -6,9 +6,5 @@ reject: [
   # (mojaloop/database-lib#205). src/db.js only passes host/database/user/port/password from the DB_* env vars
   # in src/config.js, so operators cannot set ssl or allowPublicKeyRetrieval. Lift this hold once the config
   # exposes TLS / allowPublicKeyRetrieval (e.g. DB_SSL / DB_ALLOW_PUBLIC_KEY_RETRIEVAL).
-  "mysql2",
-  # TODO: hold audit-ci at 7.x. audit-ci 8.0.0 makes the CLI config-file only, and the mojaloop/build orb's
-  # Vulnerability check runs `npm run audit:check -- -o json`, which 8.x rejects. Lift this hold when the orb
-  # stops passing the flag.
-  "audit-ci"
+  "mysql2"
 ]

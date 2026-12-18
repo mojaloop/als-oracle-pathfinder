@@ -79,6 +79,13 @@ test('isConnected runs inane query', async t => {
   t.is(client.raw.firstCall.args[0], 'SELECT 1 + 1 AS result')
 })
 
+test('disconnect destroys the connection pool', async t => {
+  const { db, client } = t.context
+  client.destroy = sinon.fake.resolves()
+  await db.disconnect()
+  t.assert(client.destroy.calledOnce)
+})
+
 test('putParticipantInfo throws when the relevant FSP is not present', async t => {
   const { db } = t.context
   db.client = fakeKnex({ queryResult: [] }).client

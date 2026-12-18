@@ -15,7 +15,7 @@
     "registry": "https://registry.npmjs.org"
   },
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "ava": {
     "timeout": "30s"
@@ -26,16 +26,17 @@
     "@hapi/hapi": "21.4.14",
     "@lib/pathfinder": "file:src/lib/pathfinder",
     "@mojaloop/central-services-error-handling": "13.2.2",
-    "@mojaloop/central-services-logger": "11.10.7",
-    "@mojaloop/central-services-shared": "18.39.4",
+    "@mojaloop/central-services-logger": "12.0.1",
+    "@mojaloop/central-services-shared": "21.0.0",
+    "dns-packet": "5.6.1",
     "dotenv": "18.0.10",
     "knex": "3.3.0",
     "mysql2": "3.24.4"
   },
   "devDependencies": {
-    "audit-ci": "^7.1.0",
+    "audit-ci": "^8.0.1",
     "ava": "8.6.0",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "npm-audit-resolver": "3.0.0-RC.0",
     "npm-check-updates": "23.1.1",
     "nyc": "^18.0.0",
@@ -47,48 +48,47 @@
     "tap-xunit": "2.4.1"
   },
   "overrides": {
-    "form-data": "4.0.6",
+    "form-data": "4.0.7",
     "@eslint/plugin-kit": "0.6.1",
-    "@mojaloop/central-services-shared": {
-      "@mojaloop/central-services-logger": "11.10.7"
-    },
-    "cross-spawn": "7.1.0",
+    "cross-spawn@7": "7.1.2",
     "standard": {
       "json5": "2.2.2"
     },
     "yargs-parser": "21.1.1",
-    "qs": "6.16.1",
-    "axios": "1.20.0",
-    "immutable": "5.1.9",
-    "minimatch@10": "10.2.4",
-    "@babel/core": "7.29.7",
-    "@grpc/grpc-js": "1.14.5",
+    "qs": "6.17.2",
+    "axios": "1.22.0",
+    "immutable": "5.2.1",
+    "minimatch@10": "10.2.6",
+    "@babel/core": "7.29.20",
+    "@grpc/grpc-js": "1.14.7",
     "brace-expansion@1": "1.1.22",
     "brace-expansion@2": "2.1.8",
-    "brace-expansion@5": "5.1.2",
+    "brace-expansion@5": "5.1.4",
     "convict": "6.2.5",
     "@humanfs/node": "0.16.8",
     "fast-uri": "3.1.9",
-    "follow-redirects": "1.16.2",
+    "follow-redirects": "1.16.3",
     "handlebars": "4.7.10",
     "js-yaml@4": "4.3.2",
     "lodash": "4.18.1",
     "picomatch@2": "2.3.2",
-    "protobufjs": "8.7.2",
     "tar@7": "7.5.24",
     "uuid": "11.1.1",
-    "@babel/helpers": "7.29.7",
-    "flatted": "3.4.4",
+    "@babel/helpers": "7.29.20",
+    "flatted": "3.6.1",
     "minimatch@3": "3.1.5",
     "minimatch@9": "9.0.9",
     "replace": {
       "minimatch": "3.1.5"
     },
-    "picomatch@4": "4.0.5",
+    "picomatch@4": "4.0.7",
     "ajv@6": "6.14.0",
-    "joi": "18.3.1",
+    "joi": "18.3.2",
     "@hapi/content": "6.0.3",
-    "moment": "2.31.0"
+    "moment": "2.31.0",
+    "semver@5": "5.7.3",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6"
   },
   "scripts": {
     "build": "docker build --build-arg NODE_VERSION=\"$(cat .nvmrc)-alpine\" -t mojaloop/als-oracle-pathfinder -f ./Dockerfile .",

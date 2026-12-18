@@ -102,7 +102,9 @@ module.exports = class TlsResolver {
     //     secureProtocol: 'TLSv1_2_method'
     // };
 
-    this.logger.info('Using TLS socket options:', this.config.tls)
+    // The TLS options carry the client key, so log only where we connect to
+    const { host, port, rejectUnauthorized } = this.config.tls
+    this.logger.info('Using TLS socket options:', { host, port, rejectUnauthorized })
 
     return new Promise((resolve, reject) => {
       // Explicitly allowing any error to bubble up
@@ -188,7 +190,30 @@ module.exports = class TlsResolver {
       this.socket.destroy()
       this.socket = null
     }
+    // Drop any partial response, so it does not prefix the next connection's data
+    this.data.response = null
     this.logger.debug('Destroyed TLS resolver')
+  }
+
+  /**
+   * Shuts the resolver down for good: stops the keepalive and queue timers, rejects queued and
+   * in-flight queries, closes the socket and stops any later reconnect. Safe to call more than once.
+   */
+  close () {
+    this.closed = true
+    clearTimeout(this.keepAliveTimer)
+    this.keepAliveTimer = null
+    clearTimeout(this.pendingCb)
+    this.pendingCb = null
+    const pending = [...this.waitQueue, ...Object.values(this.messagesInFlight)]
+    this.waitQueue = []
+    this.messagesInFlight = {}
+    pending.forEach(message => {
+      clearTimeout(message.queryTimer)
+      clearTimeout(message.pathfinderTimer)
+      message.reject(new Error('Pathfinder resolver closed'))
+    })
+    this.destroy()
   }
 
   _queueMessage (message) {
@@ -236,6 +261,11 @@ module.exports = class TlsResolver {
   }
 
   _attemptReconnect () {
+    // Once closed, the resolver stays down
+    if (this.closed) {
+      return
+    }
+
     // Kill our socket, stop handling queries
     this.destroy()
 
@@ -252,12 +282,14 @@ module.exports = class TlsResolver {
     this.waitQueue.push(...messagesInFlightArr)
 
     // Attempt reconnect- fatal on failure
-    try {
-      this.connect()
-    } catch (err) {
-      this.logger.error('FATAL. Pathfinder connect failed.', err)
-      process.exit(1)
-    }
+    this.connect().catch(err => this._failReconnect(err))
+  }
+
+  // Rethrows a failed reconnect. It reaches the process as an unhandled rejection, so the service's
+  // Util.startingProcess stops the service and exits.
+  _failReconnect (err) {
+    this.logger.error('FATAL. Pathfinder connect failed.', err)
+    throw err
   }
 
   _handlePathfinderTimeout (message) {
@@ -278,30 +310,52 @@ module.exports = class TlsResolver {
     this._attemptReconnect()
   }
 
+  // Socket 'data' listener. Pathfinder frames each DNS response with a two-byte length prefix
+  // (RFC 1035 4.2.2). A chunk may hold part of a response or several responses, so buffer the
+  // bytes and handle every complete response. This runs in an event listener, where a throw would
+  // stop the service, so a response that cannot be handled is logged and dropped; its query then
+  // times out.
   _handleSocketData (data) {
     this.logger.debug('Received %d bytes', data.byteLength)
+    this.data.response = this.data.response == null ? Buffer.from(data) : Buffer.concat([this.data.response, data])
 
-    // decode the message
-    if (this.data.response == null) {
-      // this is a new response, we are not expecting a continuation of a
-      // previous packet
-      if (data.byteLength > 1) {
-        const plen = data.readUInt16BE(0)
-        this.data.expectedLength = plen
-        if (plen < 12) {
-          this.logger.debug('below DNS minimum packet length')
-        }
-        this.data.response = Buffer.from(data)
+    while (this.data.response != null && this.data.response.byteLength >= 2) {
+      const plen = this.data.response.readUInt16BE(0)
+      this.data.expectedLength = plen
+      if (this.data.response.byteLength < plen + 2) {
+        // wait for the rest of this response
+        return
       }
-    } else {
-      // this is a continuation of a previous response
-      this.data.response = Buffer.concat([this.data.response, data])
+      const frame = this.data.response.subarray(0, plen + 2)
+      const rest = this.data.response.subarray(plen + 2)
+      this.data.response = rest.byteLength > 0 ? rest : null
+      try {
+        this._handleResponse(frame)
+      } catch (err) {
+        this.logger.error('Failed to handle a Pathfinder response, dropping it.', err)
+      }
     }
+  }
 
-    if (this.data.response.byteLength >= this.data.expectedLength) {
-      const resp = dnsPacket.streamDecode(this.data.response)
-      this.logger.info('Complete message received')
-      this.logger.debug('Decoded dns response message: %s', pp(resp))
+  _handleResponse (frame) {
+    if (this.data.expectedLength < 12) {
+      this.logger.debug('below DNS minimum packet length')
+    }
+    const resp = dnsPacket.streamDecode(frame)
+    this.logger.info('Complete message received')
+    this.logger.debug('Decoded dns response message: %s', pp(resp))
+
+    if (this.messagesInFlight[resp.id]) {
+      // Remove the message from our in-flight message pool
+      const message = this.messagesInFlight[resp.id]
+      delete this.messagesInFlight[resp.id]
+
+      // store the successful message send time
+      this.latestSuccessfulSendTime = Math.max(this.latestSuccessfulSendTime, message.sentAt)
+
+      // clear the timeouts
+      clearTimeout(message.queryTimer)
+      clearTimeout(message.pathfinderTimer)
 
       if (resp.answers.length > 1) {
         // TODO: We don't know what to do with multiple answers. We really shouldn't
@@ -309,44 +363,31 @@ module.exports = class TlsResolver {
         // first one? Or call resolve multiple times? (Is that allowed?). Read the
         // pathfinder docmentation to ascertain whether we will ever receive more than a
         // single answer.
-        const request = pp(this.messagesInFlight[resp.id].request)
-        delete this.messagesInFlight[resp.id]
-        throw new Error(`Multiple answers received from pathfinder for query ${request}`)
+        // This runs in the socket's data handler, so fail the query rather than throw.
+        return message.reject(new Error(`Multiple answers received from pathfinder for query ${pp(message.request)}`))
       }
 
-      if (this.messagesInFlight[resp.id]) {
-        // Remove the message from our in-flight message pool
-        const message = this.messagesInFlight[resp.id]
-        delete this.messagesInFlight[resp.id]
-        this.data.response = null
-
-        // store the successful message send time
-        this.latestSuccessfulSendTime = Math.max(this.latestSuccessfulSendTime, message.sentAt)
-
-        // clear the timeouts
-        clearTimeout(message.queryTimer)
-        clearTimeout(message.pathfinderTimer)
-
-        // parse the response
-        const parseResp = s => {
-          // turns e.g. mnc=02 into { mnc: 02 }
-          const kv = s.split('=')
-          return { [kv[0]]: kv[1] }
-        }
-
-        const result = resp.answers.length === 0 ? {} : resp.answers[0].data
-        result
-          .toString('ascii') // TODO: works, but is ascii specified in the docs? or DNS standard (surely not)?
-          .split(';')
-          .filter(e => /^.+=.+$/.test(e)) // remove anything that doesn't match .+=.+
-          .map(parseResp) // split on = and turn into k,v
-          .reduce((pv, cv) => ({ ...pv, ...cv })) // put all the k,v results of the map into one object
-
-        this.logger.info('Got mcc', result.mcc, 'and mnc', result.mnc)
-
-        // make the callback
-        return message.resolve(result)
+      // parse the response
+      const parseResp = s => {
+        // turns e.g. mnc=02 into { mnc: 02 }
+        const kv = s.split('=')
+        return { [kv[0]]: kv[1] }
       }
+
+      // dns-packet decodes a NAPTR answer into an object whose regexp carries the k=v pairs, e.g.
+      // !^(.*)$!tel:\1;spn=23580;mcc=612;mnc=03;q_stat=109!. No answer means no mcc/mnc.
+      const data = resp.answers.length === 0 ? '' : resp.answers[0].data
+      const text = Buffer.isBuffer(data) ? data.toString('ascii') : String(data?.regexp || '')
+      const result = text
+        .split(';')
+        .filter(e => /^.+=.+$/.test(e)) // remove anything that doesn't match .+=.+
+        .map(parseResp) // split on = and turn into k,v
+        .reduce((pv, cv) => ({ ...pv, ...cv }), {}) // put all the k,v results of the map into one object
+
+      this.logger.info('Got mcc', result.mcc, 'and mnc', result.mnc)
+
+      // make the callback
+      return message.resolve(result)
     }
   }
 
@@ -385,9 +426,20 @@ module.exports = class TlsResolver {
       return
     }
 
-    // Pop a message off the queue and process it
+    // Pop a message off the queue and process it. This runs in a timer, where a throw would stop
+    // the service, so a message that cannot be sent fails on its own and the queue carries on.
     const first = this.waitQueue.shift()
-    this._sendMessage(first)
+    try {
+      this._sendMessage(first)
+    } catch (err) {
+      this.logger.error('Failed to send a Pathfinder query.', err)
+      clearTimeout(first.queryTimer)
+      clearTimeout(first.pathfinderTimer)
+      if (first.request && this.messagesInFlight[first.request.id] === first) {
+        delete this.messagesInFlight[first.request.id]
+      }
+      first.reject(err)
+    }
     this._schedule()
   }
 

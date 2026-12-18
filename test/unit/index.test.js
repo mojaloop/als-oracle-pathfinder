@@ -107,3 +107,13 @@ test.serial('stop does nothing before start', async t => {
   await t.notThrowsAsync(stop())
   t.assert(t.context.db.disconnect.notCalled)
 })
+
+test.serial('start gives the Pathfinder resolver the service logger', async t => {
+  sinon.stub(Server, 'createServer').resolves(fakeServer())
+  const error = sinon.stub(Logger, 'error')
+  await start()
+  const { pathfinder } = Server.createServer.firstCall.args[0]
+
+  pathfinder.logger.error('Socket error %s.', 'ECONNRESET')
+  t.assert(error.calledOnceWithExactly('Socket error ECONNRESET.'))
+})

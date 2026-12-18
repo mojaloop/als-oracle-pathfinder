@@ -35,7 +35,8 @@ const start = async () => {
   Logger.transports.forEach(t => { t.level = config.logLevel })
 
   resources.centralLedgerDb = new Db.CentralLedgerDatabase(config.db)
-  resources.pathfinder = new Pathfinder(config.pathfinder)
+  // The resolver logs socket errors, reconnects and responses it cannot handle through the service logger
+  resources.pathfinder = new Pathfinder(config.pathfinder, { logger: pfLogger })
 
   const server = await Server.createServer({
     config,

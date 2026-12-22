@@ -30,7 +30,7 @@
     "@mojaloop/central-services-shared": "18.39.4",
     "dotenv": "18.0.10",
     "knex": "3.3.0",
-    "mysql2": "3.24.4"
+    "mysql2": "3.27.0"
   },
   "devDependencies": {
     "audit-ci": "^7.1.0",

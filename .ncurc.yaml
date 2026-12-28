@@ -1,10 +1,11 @@
 ## Add a TODO comment indicating the reason for each rejected dependency upgrade added to this list, and what should be done to resolve it (i.e. handle it through a story, etc).
 reject: [
-  # TODO: hold mysql2 at 3.24.4. From 3.26.0 RSA public-key retrieval is opt-in, so with caching_sha2_password
-  # (the MySQL 8.4/9 default) a full authentication over a non-TLS connection fails with
-  # PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED, and after a MySQL restart the knex pool never reconnects
-  # (mojaloop/database-lib#205). src/db.js only passes host/database/user/port/password from the DB_* env vars
-  # in src/config.js, so operators cannot set ssl or allowPublicKeyRetrieval. Lift this hold once the config
-  # exposes TLS / allowPublicKeyRetrieval (e.g. DB_SSL / DB_ALLOW_PUBLIC_KEY_RETRIEVAL).
+  # TODO: hold mysql2 at 3.25.0, the last release before 3.26.0. 3.25.0 fixes the NO_BACKSLASH_ESCAPES SQL
+  # injection GHSA-f763-mv98-7rv9 and keeps the 3.24 authentication plugins. From 3.26.0 RSA public-key
+  # retrieval is opt-in, so with caching_sha2_password (the MySQL 8.4/9 default) a full authentication over a
+  # non-TLS connection fails with PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED, and after a MySQL restart the knex pool
+  # never reconnects (mojaloop/database-lib#205). src/db.js only passes host/database/user/port/password from
+  # the DB_* env vars in src/config.js, so operators cannot set ssl or allowPublicKeyRetrieval. Lift this hold
+  # once the config exposes TLS / allowPublicKeyRetrieval (e.g. DB_SSL / DB_ALLOW_PUBLIC_KEY_RETRIEVAL).
   "mysql2"
 ]

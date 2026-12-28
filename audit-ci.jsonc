@@ -4,17 +4,19 @@
   // Only use one of ["low": true, "moderate": true, "high": true, "critical": true]
   "moderate": true,
   "allowlist": [ // NOTE: Please add as much information as possible to any items added to the allowList
-    "GHSA-g3hv-75wg-m249",
-    "GHSA-c859-jr93-m5j4",
-    "GHSA-3g3m-2fjr-6pw4",
-    "GHSA-qxr8-q827-836c",
+    // tar 7.5.24 (ava > @vercel/nft > @mapbox/node-pre-gyp > tar ^7.4.0, from ava 8 at the root and ava 6 in the
+    // bundled src/lib/pathfinder package): test tooling, not loaded by the service. Fixed only in tar 8.x
+    // (GHSA-7c32-79xj-j3jp in 8.0.2), which @mapbox/node-pre-gyp 2.x does not accept; no patched 7.x release.
     "GHSA-25mm-r35j-6hgm",
-    "GHSA-6wwr-g865-f46r",
-    "GHSA-98v3-7xjr-fg83",
+    "GHSA-343g-5v7x-x325",
     "GHSA-3wwj-8j6r-q339",
     "GHSA-4pf9-5fpx-xmr6",
+    "GHSA-5qxq-cgm8-6j7r",
+    "GHSA-6wwr-g865-f46r",
     "GHSA-72fp-85cc-g945",
     "GHSA-7c32-79xj-j3jp",
+    "GHSA-9239-v992-p74f",
+    "GHSA-98v3-7xjr-fg83",
     "GHSA-9hmx-4f52-v64x",
     "GHSA-ffhw-4r4q-5cwv",
     "GHSA-gvrf-jx37-rjv5",
@@ -27,15 +29,17 @@
     "GHSA-rgjp-p5j7-w36x",
     "GHSA-wpwg-r92p-fjjh",
     "GHSA-xm6h-2993-3ch9",
-    // tar 7.5.24 (@vercel/nft > @mapbox/node-pre-gyp > tar ^7.4.0, from ava and from ava in the bundled
-    // src/lib/pathfinder package): test tooling, not loaded by the service. Fixed only in tar 8.x, which
-    // @mapbox/node-pre-gyp 2.x does not accept.
-    "GHSA-9239-v992-p74f",
-    "GHSA-5qxq-cgm8-6j7r",
-    "GHSA-343g-5v7x-x325",
-    // glob 7.2.3 / 10.5.0 / 13.0.6 (rimraf, nyc, test-exclude, @vercel/nft in eslint, standard, nyc and ava):
-    // test and lint tooling, not loaded by the service. Fixed only in glob 14.0.6; no patched 7.x, 10.x or
-    // 13.x release exists.
-    "GHSA-c6wh-w8c3-cv3g"
+    // glob 10.5.0 (nyc 17, test-exclude 6 and @vercel/nft in the bundled src/lib/pathfinder package's ava 6):
+    // test tooling, not loaded by the service. Fixed only in glob 13.0.7 / 14.0.2; no patched 10.x release.
+    "GHSA-3g3m-2fjr-6pw4",
+    // glob 13.0.7 (nyc 18, test-exclude 8 and rimraf 6 in nyc): test tooling, not loaded by the service.
+    // Fixed only in glob 14.0.6; no patched 13.x release.
+    "GHSA-qxr8-q827-836c",
+    // minimatch 9.0.9 (glob 10 in the bundled src/lib/pathfinder package) and 10.2.4 / 10.2.6 (glob 13 and
+    // test-exclude in nyc; eslint-plugin-n and @humanwhocodes/config-array in standard; dotgitignore in
+    // standard-version): test, lint and release tooling, not loaded by the service. Fixed only in minimatch
+    // 11.0.1 / 11.0.8; no patched 9.x or 10.x release.
+    "GHSA-g3hv-75wg-m249",
+    "GHSA-c859-jr93-m5j4"
   ]
 }

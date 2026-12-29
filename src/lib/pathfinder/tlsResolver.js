@@ -63,6 +63,10 @@ const DNS_MAX_ID = 65534
  * Pathfinder resolver that connects over TLSv1.2
  */
 module.exports = class TlsResolver {
+  waitQueue = []
+  pendingCb = null
+  socket = null
+
   constructor (config, { logger = nullLogger } = {}) {
     // DOCUMENTATION:
     // Query timeouts will begin to elapse as soon as a message is queued. This is to prevent
@@ -70,9 +74,6 @@ module.exports = class TlsResolver {
     this.config = config
     this.messagesInFlight = {}
     this.logger = logger
-    this.waitQueue = []
-    this.pendingCb = null
-    this.socket = null
     this.data = {
       response: null,
       expectedLength: 0

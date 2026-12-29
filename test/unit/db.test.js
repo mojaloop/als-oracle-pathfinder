@@ -82,8 +82,8 @@ test('isConnected runs inane query', async t => {
 test('disconnect destroys the connection pool', async t => {
   const { db, client } = t.context
   client.destroy = sinon.fake.resolves()
-  await db.disconnect()
-  t.assert(client.destroy.calledOnce)
+  await t.notThrowsAsync(db.disconnect())
+  sinon.assert.calledOnce(client.destroy)
 })
 
 test('putParticipantInfo throws when the relevant FSP is not present', async t => {

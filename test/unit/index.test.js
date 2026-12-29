@@ -1,7 +1,8 @@
 'use strict'
 
 const path = require('path')
-const test = require('ava').default
+// Every test stubs shared modules, so the tests in this file run one at a time
+const test = require('ava').default.serial
 const sinon = require('sinon')
 
 const root = path.resolve(__dirname, '../..')
@@ -39,12 +40,12 @@ test.afterEach.always(async () => {
   sinon.restore()
 })
 
-test.serial('start creates the server and runs the health check, stop closes everything once', async t => {
+test('start creates the server and runs the health check, stop closes everything once', async t => {
   const server = fakeServer()
   sinon.stub(Server, 'createServer').resolves(server)
 
   t.is(await start(), server)
-  t.assert(server.app.healthCheck.calledOnce)
+  sinon.assert.calledOnce(server.app.healthCheck)
   const { pathfinder } = Server.createServer.firstCall.args[0]
   const order = []
   server.stop = sinon.fake(async () => { order.push('server') })
@@ -52,15 +53,15 @@ test.serial('start creates the server and runs the health check, stop closes eve
   t.context.db.disconnect = sinon.fake(async () => { order.push('db') })
 
   await stop()
-  t.assert(server.stop.calledOnceWithExactly({ timeout: 5000 }))
+  sinon.assert.calledOnceWithExactly(server.stop, { timeout: 5000 })
   t.deepEqual(order, ['server', 'pathfinder', 'db'])
 
   await stop()
-  t.assert(server.stop.calledOnce)
-  t.assert(t.context.db.disconnect.calledOnce)
+  sinon.assert.calledOnce(server.stop)
+  sinon.assert.calledOnce(t.context.db.disconnect)
 })
 
-test.serial('start throws when the initial health check fails, stop still closes the server', async t => {
+test('start throws when the initial health check fails, stop still closes the server', async t => {
   const server = fakeServer({ unhealthy: { message: 'Database not connected' } })
   sinon.stub(Server, 'createServer').resolves(server)
 
@@ -68,21 +69,21 @@ test.serial('start throws when the initial health check fails, stop still closes
   t.is(err.message, 'Database not connected')
 
   await stop()
-  t.assert(server.stop.calledOnce)
-  t.assert(t.context.db.disconnect.calledOnce)
+  sinon.assert.calledOnce(server.stop)
+  sinon.assert.calledOnce(t.context.db.disconnect)
 })
 
-test.serial('start throws when the server cannot be created, stop closes what was opened', async t => {
+test('start throws when the server cannot be created, stop closes what was opened', async t => {
   sinon.stub(Server, 'createServer').rejects(new Error('ECONNREFUSED'))
 
   const err = await t.throwsAsync(start())
   t.is(err.message, 'ECONNREFUSED')
 
   await stop()
-  t.assert(t.context.db.disconnect.calledOnce)
+  sinon.assert.calledOnce(t.context.db.disconnect)
 })
 
-test.serial('stop runs every step when some fail and throws the failures together', async t => {
+test('stop runs every step when some fail and throws the failures together', async t => {
   const server = fakeServer()
   sinon.stub(Server, 'createServer').resolves(server)
   await start()
@@ -94,26 +95,27 @@ test.serial('stop runs every step when some fail and throws the failures togethe
 
   const err = await t.throwsAsync(stop(), { instanceOf: AggregateError, message: 'stop failed' })
   t.deepEqual(err.errors, [serverError, pathfinderError])
-  t.assert(server.stop.calledOnce)
-  t.assert(pathfinder.close.calledOnce)
-  t.assert(t.context.db.disconnect.calledOnce)
+  sinon.assert.calledOnce(server.stop)
+  sinon.assert.calledOnce(pathfinder.close)
+  sinon.assert.calledOnce(t.context.db.disconnect)
 
   await t.notThrowsAsync(stop())
-  t.assert(server.stop.calledOnce)
-  t.assert(t.context.db.disconnect.calledOnce)
+  sinon.assert.calledOnce(server.stop)
+  sinon.assert.calledOnce(t.context.db.disconnect)
 })
 
-test.serial('stop does nothing before start', async t => {
+test('stop does nothing before start', async t => {
   await t.notThrowsAsync(stop())
-  t.assert(t.context.db.disconnect.notCalled)
+  sinon.assert.notCalled(t.context.db.disconnect)
 })
 
-test.serial('start gives the Pathfinder resolver the service logger', async t => {
+test('start gives the Pathfinder resolver the service logger', async t => {
   sinon.stub(Server, 'createServer').resolves(fakeServer())
   const error = sinon.stub(Logger, 'error')
   await start()
   const { pathfinder } = Server.createServer.firstCall.args[0]
 
+  t.deepEqual(Object.keys(pathfinder.logger), ['debug', 'info', 'warn', 'error'])
   pathfinder.logger.error('Socket error %s.', 'ECONNRESET')
-  t.assert(error.calledOnceWithExactly('Socket error ECONNRESET.'))
+  sinon.assert.calledOnceWithExactly(error, 'Socket error ECONNRESET.')
 })

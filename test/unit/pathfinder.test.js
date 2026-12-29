@@ -1,5 +1,6 @@
 'use strict'
 
+const assert = require('node:assert/strict')
 const test = require('ava').default
 const sinon = require('sinon')
 const { EventEmitter } = require('events')
@@ -45,20 +46,23 @@ const answeringResolver = async (answers) => {
 test('query resolves with the mcc and mnc of a NAPTR answer', async t => {
   const resolver = await answeringResolver([naptrAnswer])
   const result = await resolver.query('22507008181')
-  t.is(result.mcc, '612')
-  t.is(result.mnc, '03')
+  assert.equal(result.mcc, '612')
+  assert.equal(result.mnc, '03')
+  t.deepEqual(resolver.messagesInFlight, {})
   resolver.close()
 })
 
 test('query resolves with no mcc and mnc when there is no answer', async t => {
   const resolver = await answeringResolver([])
-  t.deepEqual(await resolver.query(''), {})
+  assert.deepEqual(await resolver.query(''), {})
+  t.deepEqual(resolver.messagesInFlight, {})
   resolver.close()
 })
 
 test('query rejects when there are several answers', async t => {
   const resolver = await answeringResolver([naptrAnswer, naptrAnswer])
-  await t.throwsAsync(resolver.query('22507008181'), { message: /^Multiple answers received from pathfinder/ })
+  const err = await t.throwsAsync(resolver.query('22507008181'))
+  assert.match(err.message, /^Multiple answers received from pathfinder/)
   resolver.close()
 })
 
@@ -76,13 +80,13 @@ test('close rejects pending queries, stops timers and closes the socket', async 
 
   await t.throwsAsync(sent, { message: 'Pathfinder resolver closed' })
   await t.throwsAsync(queued, { message: 'Pathfinder resolver closed' })
-  t.assert(socket.destroy.calledOnce)
+  sinon.assert.calledOnce(socket.destroy)
   t.is(resolver.socket, null)
   t.is(resolver.keepAliveTimer, null)
   t.is(resolver.pendingCb, null)
 
   t.notThrows(() => resolver.close())
-  t.assert(socket.destroy.calledOnce)
+  sinon.assert.calledOnce(socket.destroy)
 })
 
 test('a closed resolver does not reconnect', async t => {
@@ -93,7 +97,8 @@ test('a closed resolver does not reconnect', async t => {
   resolver.close()
 
   resolver._attemptReconnect()
-  t.assert(connect.calledOnce)
+  sinon.assert.calledOnce(connect)
+  t.is(resolver.socket, null)
 })
 
 test('a failed reconnect is treated as fatal', async t => {
@@ -102,16 +107,16 @@ test('a failed reconnect is treated as fatal', async t => {
   const failedConnect = sinon.stub(resolver, 'connect').rejects(err)
   const fail = sinon.stub(resolver, '_failReconnect')
 
-  resolver._attemptReconnect()
+  t.notThrows(() => resolver._attemptReconnect())
   await new Promise(resolve => setImmediate(resolve))
 
-  t.assert(failedConnect.calledOnce)
-  t.assert(fail.calledOnceWithExactly(err))
+  sinon.assert.calledOnce(failedConnect)
+  sinon.assert.calledOnceWithExactly(fail, err)
 })
 
 test('a fatal reconnect failure is rethrown', t => {
   const err = new Error('ECONNREFUSED')
-  t.is(t.throws(() => new TlsResolver(conf)._failReconnect(err)), err)
+  assert.equal(t.throws(() => new TlsResolver(conf)._failReconnect(err)), err)
 })
 
 // Un-awaited paths: the socket 'data' listener and the queue timer must not throw, since a throw
@@ -136,7 +141,9 @@ test('connect does not log the TLS key or certificates', async t => {
   const logger = fakeLogger()
   const resolver = new TlsResolver({ ...conf, tls: { host: 'pf', port: 7007, rejectUnauthorized: true, key: 'KEY', cert: 'CERT', ca: ['CA'] } }, { logger })
   await resolver.connect(connectWith(createSocket()))
-  t.assert(logger.info.calledWith('Using TLS socket options:', { host: 'pf', port: 7007, rejectUnauthorized: true }))
+  sinon.assert.calledWith(logger.info, 'Using TLS socket options:', { host: 'pf', port: 7007, rejectUnauthorized: true })
+  const logged = JSON.stringify(Object.values(logger).map(log => log.args))
+  t.notRegex(logged, /"(KEY|CERT|CA)"/)
   resolver.close()
 })
 
@@ -153,7 +160,7 @@ test('a response split anywhere across chunks resolves its query', async t => {
     t.notThrows(() => socket.emit('data', buf.subarray(at)))
   })
   for (const result of await Promise.all(queries)) {
-    t.is(result.mcc, '612')
+    assert.equal(result.mcc, '612')
   }
   resolver.close()
 })
@@ -162,8 +169,9 @@ test('several responses in one chunk resolve every query', async t => {
   const { resolver, socket, ids } = await silentResolver()
   const queries = [resolver.query('22507008181'), resolver.query('22504004762')]
   await sent()
-  socket.emit('data', Buffer.concat(ids.map(response)))
-  t.is((await Promise.all(queries)).length, 2)
+  t.notThrows(() => socket.emit('data', Buffer.concat(ids.map(response))))
+  const results = await Promise.all(queries)
+  assert.deepEqual(results.map(result => result.mcc), ['612', '612'])
   resolver.close()
 })
 
@@ -175,12 +183,12 @@ test('a response that cannot be decoded is logged and dropped, later responses s
   const malformed = Buffer.from('000500010203ff', 'hex')
 
   t.notThrows(() => socket.emit('data', malformed))
-  t.assert(logger.error.calledOnce)
+  sinon.assert.calledOnce(logger.error)
   t.regex(logger.error.firstCall.args[0], /^Failed to handle a Pathfinder response/)
   t.true(logger.error.firstCall.args[1] instanceof Error)
 
   socket.emit('data', response(ids[0]))
-  t.is((await query).mcc, '612')
+  assert.equal((await query).mcc, '612')
   resolver.close()
 })
 
@@ -193,7 +201,7 @@ test('a partial response does not carry over to the next connection', async t =>
   const query = resolver.query('22507008181')
   await sent()
   socket.emit('data', response(ids[0]))
-  t.is((await query).mcc, '612')
+  assert.equal((await query).mcc, '612')
   resolver.close()
 })
 
@@ -207,7 +215,7 @@ test('a query that cannot be sent is rejected and logged, the queue carries on',
   await t.throwsAsync(failed, { is: err })
   await sent()
 
-  t.assert(logger.error.calledOnceWithExactly('Failed to send a Pathfinder query.', err))
+  sinon.assert.calledOnceWithExactly(logger.error, 'Failed to send a Pathfinder query.', err)
   t.deepEqual(Object.keys(resolver.messagesInFlight).map(Number), ids)
   t.is(ids.length, 1)
   resolver.close()
@@ -230,5 +238,5 @@ test('a failed send leaves no unhandled rejection or uncaught exception behind',
     process.off('unhandledRejection', onEscape)
     process.off('uncaughtException', onEscape)
   }
-  t.deepEqual(escaped, [])
+  assert.deepEqual(escaped, [])
 })

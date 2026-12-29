@@ -27,6 +27,15 @@ class Database {
       return false
     }
   }
+
+  /**
+     * Closes the connection pool. Safe to call more than once.
+     *
+     * @returns {promise}
+     */
+  async disconnect () {
+    await this.client.destroy()
+  }
 }
 
 class CentralLedgerDbError extends Error {

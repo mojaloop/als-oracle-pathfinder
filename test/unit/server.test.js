@@ -43,6 +43,15 @@ test.afterEach(async t => {
 
 // *** Tests ***
 
+test('createServer throws when pathfinder cannot connect', async t => {
+  const err = await t.throwsAsync(createServer({
+    config,
+    centralLedgerDb: nullInitObj(),
+    pathfinder: { connect: async () => { throw new Error('ECONNREFUSED') } }
+  }))
+  t.is(err.message, 'ECONNREFUSED')
+})
+
 test('health-check succeeds if db is connected, pf queries are ok', async t => {
   t.context.server.app.db.isConnected = () => true
   t.context.server.app.pf.query = () => ({})
